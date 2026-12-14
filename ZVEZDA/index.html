@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Dresy — kolekcja</title>
+<meta name="claude:search" content="Strona sklepu z dresami: po wejściu na tle nocnego miasta wylatuje kręcące się logo 3D i ustawia się u góry ekranu. Pod nim pięć modeli 3D dresów w szklanych, błyszczących ramkach, każdy z nazwą (np. ЗВЕЗДА - ЧЕРВЕНО / STAR - RED) i ceną 179€. Modele można obracać palcem lub myszką. W lewym górnym rogu okrągły przycisk koszyka otwiera panel koszyka z wybranymi dresami, rozmiarami i sumą. W prawym górnym rogu okrągłe flagi przełączają język między bułgarskim (domyślnym) a angielskim. Kliknięcie dresu otwiera duże okno z modelem i opisem bluzy, a okrągłe miniatury pod modelem pokazują zdjęcia detali.">
+<style>
+:root{color-scheme:dark;--ink:#f4f1ff;--soft:rgba(244,241,255,.72);--glass:rgba(255,255,255,.09);--edge:rgba(255,255,255,.34);--accent:#ff8a3d}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:auto}
+body{color:var(--ink);font:16px/1.5 "Manrope",system-ui,sans-serif;overflow-x:clip;background:#0d1330}
+body.lock{overflow:hidden;height:100svh}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js">
+<link rel="preload" as="fetch" crossorigin href="models/logo.glb">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
+</head>
+<body class="lock">
+
+<style>
+#bg{position:fixed;inset:0;z-index:-2;background:#0d1330 url(bg-desktop.jpg) center/cover no-repeat}
+@media (orientation:portrait),(max-width:700px){#bg{background-image:url(bg-mobile.jpg);background-position:center 30%}}
+#shade{position:fixed;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(8,10,30,.05) 0%,rgba(8,10,30,.15) 45%,rgba(8,10,30,.55) 100%);pointer-events:none}
+#logo3d{position:absolute;left:0;top:0;width:100%;height:100svh;z-index:3;pointer-events:none;display:block}
+#load{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:4;font-weight:700;font-size:14px;color:var(--soft);transition:opacity .5s}
+#load b{display:block;width:140px;height:3px;margin-top:10px;border-radius:3px;background:rgba(255,255,255,.18);overflow:hidden}
+#load i{display:block;height:100%;width:0;background:var(--ink);transition:width .2s}
+header{height:34svh}
+</style>
+<style>
+#lang{position:fixed;top:max(14px,env(safe-area-inset-top));right:14px;z-index:60;display:flex;gap:8px}
+#lang button{width:44px;height:44px;padding:0;border-radius:50%;overflow:hidden;cursor:pointer;background:none;
+ border:2px solid rgba(255,255,255,.35);box-shadow:0 4px 14px rgba(0,0,20,.4);opacity:.6;transition:opacity .2s,transform .2s,border-color .2s}
+#lang button:hover{opacity:.9}
+#lang button[aria-pressed=true]{opacity:1;border-color:#fff;transform:scale(1.08)}
+#lang button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+#lang svg{width:100%;height:100%;display:block}
+@media (max-width:700px){#lang button{width:38px;height:38px}#lang{gap:6px}}
+</style>
+<style>
+.gbtn{position:fixed;top:max(14px,env(safe-area-inset-top));left:14px;z-index:60;width:44px;height:44px;border-radius:50%;cursor:pointer;color:#fff;padding:0;display:grid;place-items:center;
+ background:linear-gradient(160deg,rgba(255,255,255,.26),rgba(255,255,255,.07));border:2px solid rgba(255,255,255,.35);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 4px 14px rgba(0,0,20,.4);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.gbtn::after{content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;background:linear-gradient(135deg,rgba(255,255,255,.4),rgba(255,255,255,0) 45%)}
+.gbtn:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.gbtn svg{width:22px;height:22px}
+#count{position:absolute;top:-5px;right:-5px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#ff3d6e;color:#fff;font:800 12px/20px Manrope,system-ui;text-align:center;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+#count:empty{display:none}
+#cartBtn.bump{animation:bump .5s}
+@keyframes bump{40%{transform:scale(1.18)}}
+@media (max-width:700px){.gbtn{width:38px;height:38px}.gbtn svg{width:19px;height:19px}}
+</style>
+<button class="gbtn" id="cartBtn" aria-label="Количка"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14l-1.3 11.2a2 2 0 0 1-2 1.8H8.3a2 2 0 0 1-2-1.8z"/><path d="M9 9V6a3 3 0 0 1 6 0v3"/></svg><span id="count"></span></button>
+<nav id="lang" aria-label="Език / Language">
+ <button data-l="bg" aria-label="Български" title="Български"><svg viewBox="0 0 30 30"><rect width="30" height="10" fill="#fff"/><rect y="10" width="30" height="10" fill="#00966e"/><rect y="20" width="30" height="10" fill="#d62612"/></svg></button>
+ <button data-l="en" aria-label="English" title="English"><svg viewBox="0 0 60 60"><rect width="60" height="60" fill="#012169"/><path d="M0 0L60 60M60 0L0 60" stroke="#fff" stroke-width="12"/><path d="M0 0L60 60M60 0L0 60" stroke="#c8102e" stroke-width="5"/><path d="M30 0V60M0 30H60" stroke="#fff" stroke-width="18"/><path d="M30 0V60M0 30H60" stroke="#c8102e" stroke-width="10"/></svg></button>
+</nav>
+<div id="bg"></div><div id="shade"></div>
+<canvas id="logo3d"></canvas>
+<header aria-label="Logo"></header>
+<style>
+#word{display:block;width:min(620px,84vw);height:auto;margin:-1svh auto 4svh;position:relative;z-index:2;
+ filter:drop-shadow(0 0 14px rgba(255,255,255,.22)) drop-shadow(0 8px 18px rgba(0,0,20,.55));
+ opacity:0;transform:translateY(16px) scale(.94);transition:opacity .9s ease,transform 1s cubic-bezier(.2,.8,.2,1)}
+#word.on{opacity:1;transform:none}
+</style>
+<img id="word" src="zvezda.png" alt="ЗВЕЗДА" width="1000" height="250">
+
+<style>
+main{max-width:1240px;margin:0 auto;padding:0 16px 64px}
+.grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:20px}
+@media (max-width:1000px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:700px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}}
+.card{transform:translateY(40px) scale(.96);transition:transform .9s cubic-bezier(.2,.8,.2,1)}
+.card>*{opacity:0;transition:opacity .8s ease}
+.card.on{transform:none;pointer-events:auto}
+.card{pointer-events:none}
+.card.on>*{opacity:1}
+.frame{position:relative;aspect-ratio:3/4;border-radius:22px;overflow:hidden;
+ background:linear-gradient(160deg,rgba(255,255,255,.2),rgba(255,255,255,.05) 45%,rgba(120,140,255,.10));
+ border:1px solid var(--edge);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(255,255,255,.08),0 18px 40px rgba(0,0,20,.45);
+ -webkit-backdrop-filter:blur(14px) saturate(140%);backdrop-filter:blur(14px) saturate(140%);touch-action:pan-y;cursor:grab}
+.frame::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+ background:linear-gradient(120deg,rgba(255,255,255,.32) 0%,rgba(255,255,255,0) 32%),radial-gradient(120% 60% at 50% 110%,rgba(255,140,80,.18),transparent 60%)}
+.frame canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.spin{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px;border-radius:50%;border:2px solid rgba(255,255,255,.25);border-top-color:#fff;animation:r 1s linear infinite}
+@keyframes r{to{transform:rotate(1turn)}}
+.price{margin:12px auto 0;width:max-content;padding:7px 18px;border-radius:999px;font-weight:800;font-size:20px;letter-spacing:.01em;
+ background:rgba(255,255,255,.12);border:1px solid var(--edge);box-shadow:inset 0 1px 0 rgba(255,255,255,.45);
+ -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+@media (max-width:700px){.price{font-size:17px;padding:6px 14px}}
+footer{text-align:center;color:var(--soft);font-size:13px;padding:8px 16px 32px}
+</style>
+<main><div class="grid" id="grid"></div></main>
+<footer data-t="hint">Натиснете анцуг, за да го разгледате отблизо</footer>
+
+<style>
+#modal{position:fixed;inset:0;z-index:50;display:flex;justify-content:center;align-items:flex-start;overflow-y:auto;
+ padding:max(70px,calc(env(safe-area-inset-top) + 64px)) 16px 40px;visibility:hidden;transition:visibility .35s}
+#modal::before{content:"";position:fixed;inset:0;z-index:-1;background:rgba(6,8,26,.55);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);opacity:0;transition:opacity .35s}
+#modal.open{visibility:visible}
+#modal.open::before{opacity:1}
+#modal .left>*,#modal .info{opacity:0;transition:opacity .35s}
+#modal.open .left>*,#modal.open .info{opacity:1}
+#modal .box{width:100%;max-width:560px;display:grid;gap:16px;transform:translateY(30px) scale(.96);transition:transform .45s cubic-bezier(.2,.8,.2,1)}
+#modal.open .box{transform:none}
+#modal .frame{aspect-ratio:4/5;max-height:62svh;width:100%;margin:0 auto}
+@media (min-width:900px){#modal .box{max-width:980px;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:start}#modal .frame{max-height:70svh}}
+.left{display:grid;gap:14px}
+#mphoto{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .35s;pointer-events:none;z-index:1}
+#mframe.photo #mphoto{opacity:1}
+#mframe.photo canvas{opacity:0}
+#mframe canvas{transition:opacity .35s}
+#thumbs{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
+#thumbs:empty{display:none}
+#thumbs button{position:relative;width:64px;height:64px;padding:0;border-radius:50%;overflow:hidden;cursor:pointer;
+ background:linear-gradient(160deg,rgba(255,255,255,.24),rgba(255,255,255,.06));border:2px solid rgba(255,255,255,.32);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 8px 20px rgba(0,0,20,.4);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+ opacity:.7;transition:opacity .2s,transform .2s,border-color .2s}
+#thumbs button::after{content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;background:linear-gradient(135deg,rgba(255,255,255,.4) 0%,rgba(255,255,255,0) 45%)}
+#thumbs button:hover{opacity:.95}
+#thumbs button[aria-pressed=true]{opacity:1;border-color:#fff;transform:scale(1.08)}
+#thumbs button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+#thumbs img{width:100%;height:100%;object-fit:cover;display:block}
+@media (max-width:700px){#thumbs button{width:56px;height:56px}}
+#close{position:absolute;top:12px;right:12px;z-index:2;width:44px;height:44px;border-radius:50%;cursor:pointer;color:#fff;font:700 22px/1 system-ui;
+ background:rgba(255,255,255,.14);border:1px solid var(--edge);box-shadow:inset 0 1px 0 rgba(255,255,255,.5);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+#close:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.info{position:relative;border-radius:22px;padding:24px 24px 26px;overflow:hidden;
+ background:linear-gradient(160deg,rgba(255,255,255,.2),rgba(255,255,255,.05) 45%,rgba(120,140,255,.10));
+ border:1px solid var(--edge);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 18px 40px rgba(0,0,20,.45);
+ -webkit-backdrop-filter:blur(16px) saturate(140%);backdrop-filter:blur(16px) saturate(140%)}
+.info::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(120deg,rgba(255,255,255,.28) 0%,rgba(255,255,255,0) 30%)}
+.info .price{margin:0 0 16px;font-size:26px}
+.name{margin:12px 0 0;text-align:center;font-weight:800;font-size:15px;line-height:1.25;letter-spacing:.03em;text-shadow:0 2px 10px rgba(0,0,20,.6)}
+.card .price{margin-top:8px}
+.card .name span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .name span+span{font-weight:700;font-size:.86em;opacity:.85;margin-top:2px}
+.info .name{margin:0 0 10px;text-align:left;font-size:clamp(22px,4vw,30px);line-height:1.1}
+@media (max-width:700px){.card .name{font-size:13px}}
+.buy{margin:0 0 20px;position:relative;z-index:1}
+.lbl{font-size:13px;font-weight:700;color:var(--soft);margin-bottom:8px}
+#sizes{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+#sizes button,.qty button{min-width:48px;height:44px;padding:0 12px;border-radius:14px;cursor:pointer;color:#fff;font:700 15px Manrope,system-ui;
+ background:rgba(255,255,255,.1);border:1px solid var(--edge);box-shadow:inset 0 1px 0 rgba(255,255,255,.4)}
+#sizes button[aria-pressed=true]{background:#fff;color:#11152e;border-color:#fff}
+.cta{width:100%;height:52px;border-radius:16px;cursor:pointer;font:800 17px Manrope,system-ui;color:#11152e;border:0;
+ background:linear-gradient(180deg,#fff,#dfe3ff);box-shadow:inset 0 -2px 0 rgba(0,0,40,.12),0 10px 24px rgba(0,0,30,.35)}
+.cta:focus-visible,#sizes button:focus-visible,.qty button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#addMsg{min-height:22px;margin-top:8px;font-size:14px;font-weight:700;color:#ffd0dc}
+#addMsg.ok{color:#b9ffd6}
+#desc p{margin:0 0 12px;font-size:16px;line-height:1.6;color:rgba(244,241,255,.88)}
+#desc p:first-child{font-size:19px;font-weight:700;color:var(--ink);line-height:1.4}
+#desc .tag{margin:18px 0 0;font-size:clamp(24px,5vw,32px);font-weight:800;line-height:1.05;color:#fff;letter-spacing:.02em}
+#desc .moto{font-weight:700;color:var(--ink)}
+</style>
+<div id="modal" role="dialog" aria-modal="true" aria-label="Анцуг">
+ <div class="box">
+  <div class="left">
+   <div class="frame" id="mframe"><img id="mphoto" alt=""><button id="close" aria-label="Close">×</button></div>
+   <div id="thumbs"></div>
+  </div>
+  <section class="info"><h2 class="name" id="mname"></h2><div class="price">179€</div>
+   <div class="buy"><div class="lbl" data-t="size"></div><div id="sizes"></div><button id="add" class="cta" data-t="add"></button><div id="addMsg" aria-live="polite"></div></div>
+   <div id="desc"></div></section>
+ </div>
+</div>
+
+<style>
+#cart{position:fixed;inset:0;z-index:70;visibility:hidden;transition:visibility .35s}
+#cart::before{content:"";position:absolute;inset:0;background:rgba(6,8,26,.55);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);opacity:0;transition:opacity .35s}
+#cart.open{visibility:visible}#cart.open::before{opacity:1}
+#cart .panel{position:absolute;top:0;left:0;bottom:0;width:min(420px,100%);display:flex;flex-direction:column;
+ padding:max(20px,env(safe-area-inset-top)) 18px max(20px,env(safe-area-inset-bottom));border-right:1px solid var(--edge);
+ background:linear-gradient(160deg,rgba(255,255,255,.18),rgba(255,255,255,.05) 50%,rgba(120,140,255,.10));
+ box-shadow:inset -1px 0 0 rgba(255,255,255,.3),20px 0 50px rgba(0,0,20,.5);-webkit-backdrop-filter:blur(22px) saturate(140%);backdrop-filter:blur(22px) saturate(140%);
+ transform:translateX(-104%);transition:transform .45s cubic-bezier(.2,.8,.2,1)}
+#cart.open .panel{transform:none}
+#cart header{height:auto;display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+#cart h2{margin:0;font-size:28px;line-height:1.1}
+#cartClose{position:static;flex:none}
+#lines{flex:1;overflow-y:auto;display:grid;align-content:start;gap:12px}
+.line{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px;border-radius:18px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2)}
+.dot{width:44px;height:44px;border-radius:50%;border:2px solid rgba(255,255,255,.5);box-shadow:inset 0 2px 6px rgba(255,255,255,.35)}
+.dot.th{object-fit:contain;padding:2px;background:radial-gradient(circle at 50% 35%,rgba(255,255,255,.35),rgba(255,255,255,.06) 70%)!important;border-color:rgba(255,255,255,.55)}
+#pModels button .dot.th{width:44px;height:44px}
+.line .dot.th{width:52px;height:52px}
+.line{grid-template-columns:52px minmax(0,1fr) auto}
+.line b{display:block;font-size:14px;line-height:1.25}
+.line small{color:var(--soft);font-size:13px}
+.qty{display:flex;align-items:center;gap:6px;margin-top:6px}
+.qty button{min-width:36px;height:36px;padding:0;border-radius:12px;font-size:18px}
+.qty span{min-width:22px;text-align:center;font-weight:800}
+.lp{font-weight:800;font-size:16px;align-self:start}
+.rm{background:none;border:0;color:var(--soft);font:600 13px Manrope,system-ui;text-decoration:underline;cursor:pointer;padding:4px 0}
+#empty{color:var(--soft);text-align:center;padding:40px 0}
+.sum{border-top:1px solid rgba(255,255,255,.25);padding-top:14px;margin-top:12px}
+.sum p{display:flex;justify-content:space-between;margin:0 0 12px;font-size:20px;font-weight:800}
+.plus{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin-top:12px;min-height:52px;border-radius:18px;cursor:pointer;color:#fff;font:700 15px Manrope,system-ui;
+ background:rgba(255,255,255,.08);border:1.5px dashed rgba(255,255,255,.45)}
+.plus span{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;font-size:22px;line-height:1;
+ background:linear-gradient(160deg,rgba(255,255,255,.3),rgba(255,255,255,.08));border:1px solid rgba(255,255,255,.5);box-shadow:inset 0 1px 0 rgba(255,255,255,.6)}
+.plus em{font-style:normal}
+.plus:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#picker{margin-top:12px;padding:14px;border-radius:18px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.25);max-height:52svh;overflow-y:auto}
+#pModels{display:grid;gap:8px;margin-bottom:14px}
+#pModels button{display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 10px;border-radius:14px;cursor:pointer;color:#fff;text-align:left;font:700 13px Manrope,system-ui;
+ background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.22)}
+#pModels button .dot{width:30px;height:30px;flex:none}
+#pModels button[aria-pressed=true]{background:rgba(255,255,255,.22);border-color:#fff}
+#pSizes{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+#pSizes button{min-width:48px;height:44px;padding:0 12px;border-radius:14px;cursor:pointer;color:#fff;font:700 15px Manrope,system-ui;background:rgba(255,255,255,.1);border:1px solid var(--edge)}
+#pSizes button[aria-pressed=true]{background:#fff;color:#11152e;border-color:#fff}
+#pModels button:focus-visible,#pSizes button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#pMsg{min-height:20px;margin-top:8px;font-size:14px;font-weight:700;color:#ffd0dc}
+#pMsg.ok{color:#b9ffd6}
+#soon{min-height:20px;margin:10px 0 0;font-size:14px;color:var(--soft);text-align:center}
+</style>
+<div id="cart" role="dialog" aria-modal="true" aria-labelledby="cartTitle">
+ <div class="panel">
+  <header><h2 id="cartTitle" data-t="cart"></h2><button class="gbtn" id="cartClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+  <div id="lines"></div>
+  <button id="plus" class="plus" aria-expanded="false"><span aria-hidden="true">+</span> <em data-t="more"></em></button>
+  <div id="picker" hidden>
+   <div class="lbl" data-t="model"></div><div id="pModels"></div>
+   <div class="lbl" data-t="size"></div><div id="pSizes"></div>
+   <button id="pAdd" class="cta" data-t="add"></button><div id="pMsg" aria-live="polite"></div>
+  </div>
+  <div class="sum"><p><span data-t="total"></span><span id="total">0€</span></p><button class="cta" id="checkout" data-t="checkout"></button><p id="soon" aria-live="polite"></p></div>
+ </div>
+</div>
+
+<script>
+{
+const T={bg:{hint:'Натиснете анцуг, за да го разгледате отблизо',title:'Анцузи — колекция',more:'Добави още анцуг',model:'Модел',pickModel:'Изберете модел',size:'Размер',add:'Добави в количката',pick:'Изберете размер',added:'Добавено в количката ✓',cart:'Количка',empty:'Количката е празна',total:'Общо',checkout:'Поръчай',soon:'Онлайн поръчките ще бъдат активирани скоро.',rm:'Премахни',sz:'Размер',
+ desc:['Минималистичен дизайн, прецизни детайли и характер, който не може да бъде сбъркан с никой друг.',
+ 'Съчетание от модерен streetwear стил, комфорт и индивидуалност. Създадени за хора, които не се нуждаят от крещящи аксесоари, за да се открояват.',
+ 'Свободна, модерна кройка, внимателно подбрани цветове и детайли, които придават уникален характер на всяка визия.',
+ 'Перфектният избор както за ежедневието, така и за моментите, в които искаш да придадеш по-силен акцент на своя стил.',
+ 'Не следвай стила. Създай свой собствен.']},
+ en:{hint:'Tap a tracksuit to see it up close',title:'Tracksuits — collection',more:'Add another tracksuit',model:'Model',pickModel:'Choose a model',size:'Size',add:'Add to cart',pick:'Choose a size',added:'Added to cart ✓',cart:'Cart',empty:'Your cart is empty',total:'Total',checkout:'Checkout',soon:'Online ordering is coming soon.',rm:'Remove',sz:'Size',
+ desc:['Minimalist design, refined details, and a character that stands out from the rest.',
+ 'A combination of modern streetwear, comfort, and individuality. Created for those who don\u2019t need flashy accessories to make a statement.',
+ 'A relaxed, modern fit, carefully selected colors, and details that give every look a unique character.',
+ 'The perfect choice for everyday wear and for moments when you want to add a bold touch to your style.',
+ 'Don\u2019t follow the style. Create your own.']}};
+const NAMES={bg:{dres1:'ЗВЕЗДА - ГРАНИТОВО СИНЬО',dres2:'ЗВЕЗДА - БЕБЕШКО СИНЬО',dres3:'ЗВЕЗДА - ЧЕРВЕНО',dres4:'ЗВЕЗДА - СИВО',dres5:'ЗВЕЗДА - ЗЕЛЕНО/РОЗОВО'},
+ en:{dres1:'STAR - NAVY BLUE',dres2:'STAR - BABY BLUE',dres3:'STAR - RED',dres4:'STAR - GREY',dres5:'STAR - GREEN/PINK'}};
+let cur='bg';
+window.fillNames=()=>document.querySelectorAll('[data-name]').forEach(e=>{
+  const t=NAMES[cur][e.dataset.name]||'';
+  if(e.tagName!=='H3'){e.textContent=t;return}
+  const [a,b]=t.split(' - '); e.textContent='';
+  const x=document.createElement('span');x.textContent=a||'';const y=document.createElement('span');y.textContent=b||'';e.append(x,y);
+});
+function setLang(l){
+  if(!T[l]) l='bg'; cur=l; fillNames();
+  document.documentElement.lang=l; document.title=T[l].title;
+  document.querySelectorAll('[data-t]').forEach(e=>e.textContent=T[l][e.dataset.t]);
+  const d=document.getElementById('desc'); d.textContent='';
+  T[l].desc.forEach((t,i)=>{const p=document.createElement('p');p.textContent=t;if(i===T[l].desc.length-1)p.className='moto';d.append(p)});
+  const g=document.createElement('p');g.className='tag';g.textContent='WEAR YOUR IDENTITY.';d.append(g);
+  document.getElementById('close').setAttribute('aria-label',l==='bg'?'Затвори':'Close');
+  document.querySelectorAll('#lang button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===l));
+  document.getElementById('cartBtn').setAttribute('aria-label',T[l].cart);
+  document.getElementById('cartClose').setAttribute('aria-label',l==='bg'?'Затвори':'Close');
+  document.getElementById('addMsg').textContent=''; document.getElementById('soon').textContent='';
+  renderCart(); if(window.drawPicker && !document.getElementById('picker').hidden) window.drawPicker();
+  try{localStorage.setItem('lang',l)}catch(e){}
+}
+/* ---- cart ---- */
+const PRICE=179, SIZES=['S','M','L','XL','XXL'];
+const COL={dres1:'#1b2140',dres2:'#3d7fc4',dres3:'#c4161c',dres4:'#5a5a5c',dres5:'#0f4a2c'};
+let cart=[]; try{cart=JSON.parse(localStorage.getItem('cart')||'[]');if(!Array.isArray(cart))cart=[]}catch(e){cart=[]}
+let size=null;
+const $=id=>document.getElementById(id);
+function thumb(id,cls){
+  const src=(window.SNAPS||{})[id];
+  if(src){const i=document.createElement('img');i.className=cls+' th';i.src=src;i.alt='';i.style.background=COL[id];return i}
+  const d=document.createElement('span');d.className=cls;d.style.background=COL[id]||'#444';return d;
+}
+window.refreshThumbs=()=>{renderCart();if(!$('picker').hidden)drawPicker()};
+function save(){try{localStorage.setItem('cart',JSON.stringify(cart))}catch(e){}}
+function renderCart(){
+  const n=cart.reduce((a,x)=>a+x.q,0);
+  $('count').textContent=n?String(n):'';
+  $('total').textContent=(n*PRICE)+'€';
+  const L=$('lines'); L.textContent='';
+  if(!cart.length){const p=document.createElement('p');p.id='empty';p.textContent=T[cur].empty;L.append(p);return}
+  cart.forEach((x,i)=>{
+    const r=document.createElement('div');r.className='line';
+    const d=thumb(x.id,'dot');
+    const m=document.createElement('div');
+    const b=document.createElement('b');b.textContent=NAMES[cur][x.id]||x.id;
+    const sm=document.createElement('small');sm.textContent=T[cur].sz+': '+x.s;
+    const q=document.createElement('div');q.className='qty';
+    const mi=document.createElement('button');mi.textContent='−';mi.setAttribute('aria-label','−1');mi.onclick=()=>{x.q--;if(x.q<1)cart.splice(i,1);save();renderCart()};
+    const v=document.createElement('span');v.textContent=x.q;
+    const pl=document.createElement('button');pl.textContent='+';pl.setAttribute('aria-label','+1');pl.onclick=()=>{x.q++;save();renderCart()};
+    const rm=document.createElement('button');rm.className='rm';rm.textContent=T[cur].rm;rm.onclick=()=>{cart.splice(i,1);save();renderCart()};
+    q.append(mi,v,pl); m.append(b,sm,q,rm);
+    const p=document.createElement('span');p.className='lp';p.textContent=(x.q*PRICE)+'€';
+    r.append(d,m,p);L.append(r);
+  });
+}
+$('sizes').innerHTML=SIZES.map(z=>'<button type="button" aria-pressed="false">'+z+'</button>').join('');
+$('sizes').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{size=b.textContent;$('sizes').querySelectorAll('button').forEach(k=>k.setAttribute('aria-pressed',k===b));$('addMsg').textContent=''}));
+window.resetBuy=()=>{size=null;$('sizes').querySelectorAll('button').forEach(k=>k.setAttribute('aria-pressed','false'));$('addMsg').textContent='';$('addMsg').className=''};
+$('add').addEventListener('click',()=>{
+  const id=$('modal').dataset.item; const msg=$('addMsg');
+  if(!size){msg.className='';msg.textContent=T[cur].pick;return}
+  const ex=cart.find(x=>x.id===id&&x.s===size); if(ex)ex.q++; else cart.push({id,s:size,q:1});
+  save();renderCart();msg.className='ok';msg.textContent=T[cur].added;
+  const cb=$('cartBtn');cb.classList.remove('bump');void cb.offsetWidth;cb.classList.add('bump');
+});
+function openCart(){$('soon').textContent='';$('picker').hidden=true;$('plus').setAttribute('aria-expanded','false');$('cart').classList.add('open');document.body.style.overflow='hidden';document.body.classList.add('cart-open');$('cartClose').focus({preventScroll:true})}
+function closeCart(){$('cart').classList.remove('open');document.body.classList.remove('cart-open');if(!$('modal').classList.contains('open'))document.body.style.overflow='';$('cartBtn').focus({preventScroll:true})}
+$('cartBtn').addEventListener('click',openCart);
+$('cartClose').addEventListener('click',closeCart);
+$('cart').addEventListener('click',e=>{if(e.target===$('cart'))closeCart()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&$('cart').classList.contains('open'))closeCart()});
+/* picker inside cart */
+let pm=null, ps=null;
+function drawPicker(){
+  const M=$('pModels'); M.textContent='';
+  Object.keys(COL).forEach(id=>{
+    const b=document.createElement('button');b.type='button';b.setAttribute('aria-pressed',id===pm);
+    const d=thumb(id,'dot');
+    const t=document.createElement('span');t.textContent=NAMES[cur][id];
+    b.append(d,t);b.onclick=()=>{pm=id;$('pMsg').textContent='';drawPicker()};M.append(b);
+  });
+  const S=$('pSizes'); S.textContent='';
+  SIZES.forEach(z=>{const b=document.createElement('button');b.type='button';b.textContent=z;b.setAttribute('aria-pressed',z===ps);b.onclick=()=>{ps=z;$('pMsg').textContent='';drawPicker()};S.append(b)});
+}
+window.drawPicker=drawPicker;
+$('plus').addEventListener('click',()=>{const p=$('picker');p.hidden=!p.hidden;$('plus').setAttribute('aria-expanded',!p.hidden);if(!p.hidden){pm=null;ps=null;$('pMsg').textContent='';drawPicker();p.scrollIntoView({block:'nearest',behavior:'smooth'})}});
+$('pAdd').addEventListener('click',()=>{
+  const m=$('pMsg');
+  if(!pm){m.className='';m.textContent=T[cur].pickModel;return}
+  if(!ps){m.className='';m.textContent=T[cur].pick;return}
+  const ex=cart.find(x=>x.id===pm&&x.s===ps); if(ex)ex.q++; else cart.push({id:pm,s:ps,q:1});
+  save();renderCart();m.textContent='';
+  $('picker').hidden=true;$('plus').setAttribute('aria-expanded','false');
+  const so=$('soon');so.textContent=T[cur].added;clearTimeout(window._st);window._st=setTimeout(()=>{if(so.textContent===T[cur].added)so.textContent=''},2000);
+  const cb=$('cartBtn');cb.classList.remove('bump');void cb.offsetWidth;cb.classList.add('bump');
+});
+$('checkout').addEventListener('click',()=>{$('soon').textContent=cart.length?T[cur].soon:T[cur].empty});
+if(location.hash==='#cart')openCart();
+document.querySelectorAll('#lang button').forEach(b=>b.addEventListener('click',()=>setLang(b.dataset.l)));
+let saved=null;try{saved=localStorage.getItem('lang')}catch(e){}
+setLang(saved);
+}
+</script>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+{
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const DPR = Math.min(devicePixelRatio || 1, 2);
+const loader = new GLTFLoader();
+const URLS = {logo:'models/logo.glb',dres1:'models/dres1.glb',dres2:'models/dres2.glb',dres3:'models/dres3.glb',dres4:'models/dres4.glb',dres5:'models/dres5.glb'};
+const items = ['dres1','dres2','dres3','dres4','dres5'];
+const grid = document.getElementById('grid');
+grid.innerHTML = items.map(n => `<article class="card"><div class="frame" data-m="${n}"><div class="spin"></div></div><h3 class="name" data-name="${n}"></h3><div class="price">179€</div></article>`).join('');
+window.fillNames();
+
+function envFor(r){ const p = new THREE.PMREMGenerator(r); const t = p.fromScene(new RoomEnvironment(), .04).texture; p.dispose(); return t; }
+function centre(obj){ const b = new THREE.Box3().setFromObject(obj); const c = b.getCenter(new THREE.Vector3()); obj.position.sub(c); return b.getSize(new THREE.Vector3()); }
+
+/* ---------- LOGO ---------- */
+const lc = document.getElementById('logo3d');
+const lr = new THREE.WebGLRenderer({canvas:lc, alpha:true, antialias:true});
+lr.setPixelRatio(DPR); lr.toneMapping = THREE.NeutralToneMapping; lr.outputColorSpace = THREE.SRGBColorSpace;
+const ls = new THREE.Scene(); ls.environment = envFor(lr);
+ls.add(new THREE.DirectionalLight(0xffffff, 1.6).translateX(2).translateY(3).translateZ(4));
+ls.add(new THREE.DirectionalLight(0xff9a60, 1.0).translateX(-3).translateY(-1).translateZ(2));
+const lcam = new THREE.PerspectiveCamera(35, 1, .1, 100); lcam.position.set(0,0,6);
+const pivot = new THREE.Group(); ls.add(pivot);
+let W=0, H=0, viewH=0, endY=0, endS=1, logoH=1;
+function sizeLogo(){
+  W = lc.clientWidth; H = lc.clientHeight;
+  lr.setSize(W, H, false); lcam.aspect = W/H; lcam.updateProjectionMatrix();
+  viewH = 2*6*Math.tan(THREE.MathUtils.degToRad(17.5));
+  const viewW = viewH*lcam.aspect;
+  const want = Math.min(viewH*0.24, viewW*0.55);   // final logo size
+  endS = want/logoH;
+  const headPx = document.querySelector('header').offsetHeight;
+  endY = viewH/2 - (headPx/H)*viewH/2;             // centre of header band
+}
+addEventListener('resize', ()=>{ sizeLogo(); cards.forEach(sizeCard); });
+
+let t0 = null, introDone = false;
+loader.load(URLS.logo, g => {
+  const m = g.scene; const s = centre(m); logoH = Math.max(s.x, s.y);
+  pivot.add(m); sizeLogo(); pivot.visible = false;
+  t0 = performance.now();
+});
+
+const ease = x => 1-Math.pow(1-x,3), easeIO = x => x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
+function logoFrame(now){
+  if(t0===null) return;
+  pivot.visible = true;
+  const T = reduce ? 99 : (now - t0)/1000;
+  const A = 2.2, B = 1.1;                          // fly-out, then settle
+  if(T < A){
+    const p = ease(T/A);
+    const bigS = endS*2.3;
+    pivot.position.set(0, -viewH*0.12*(1-p), -24*(1-p));
+    pivot.scale.setScalar(THREE.MathUtils.lerp(endS*0.25, bigS, p));
+    // spin decelerates: total 4 turns
+    pivot.rotation.y = -Math.PI*2*4*(1-p) ;
+    pivot.rotation.z = 0.25*(1-p);
+  } else if(T < A+B){
+    const p = easeIO((T-A)/B);
+    pivot.position.set(0, endY*p, 0);
+    pivot.scale.setScalar(THREE.MathUtils.lerp(endS*2.3, endS, p));
+    pivot.rotation.set(0, 0, 0);
+  } else {
+    const k = T-A-B;
+    pivot.position.set(0, endY + Math.sin(k*1.2)*0.03, 0);
+    pivot.scale.setScalar(endS);
+    pivot.rotation.set(0, Math.sin(k*0.6)*0.35, 0);
+    if(!introDone){ introDone = true; finishIntro(); }
+  }
+  lr.render(ls, lcam);
+}
+function finishIntro(){
+  document.body.classList.remove('lock');
+  document.getElementById('word').classList.add('on');
+  document.querySelectorAll('.card').forEach((c,i)=>setTimeout(()=>c.classList.add('on'), 350+120*i));
+}
+
+/* ---------- TRACKSUITS ---------- */
+const cards = [];
+document.querySelectorAll('#grid .frame').forEach(fr => {
+  const cv = document.createElement('canvas'); fr.prepend(cv);
+  const r = new THREE.WebGLRenderer({canvas:cv, alpha:true, antialias:true});
+  r.setPixelRatio(DPR); r.toneMapping = THREE.NeutralToneMapping; r.outputColorSpace = THREE.SRGBColorSpace;
+  const sc = new THREE.Scene(); sc.environment = envFor(r);
+  sc.add(new THREE.DirectionalLight(0xffffff, 1.4).translateX(1.5).translateY(2.5).translateZ(3));
+  sc.add(new THREE.DirectionalLight(0xffa070, .6).translateX(-2).translateY(.5).translateZ(-2));
+  const cam = new THREE.PerspectiveCamera(30, 3/4, .05, 50); cam.position.set(0, 0, 2.55);
+  const holder = new THREE.Group(); sc.add(holder);
+  const c = {fr, cv, r, sc, cam, holder, rot:0, vel:0, drag:false, visible:true, ready:false};
+  cards.push(c); sizeCard(c);
+  loader.load(URLS[fr.dataset.m], g => {
+    const m = g.scene; const s = centre(m); m.scale.setScalar(1/Math.max(s.y, s.x*1.3));
+    holder.add(m); c.ready = true; fr.querySelector('.spin').remove();
+    try{ const pr = c.r.getPixelRatio(), w = c.fr.clientWidth||200, h = c.fr.clientHeight||266;
+      holder.rotation.y = 0; c.r.render(c.sc, c.cam);
+      (window.SNAPS = window.SNAPS || {})[fr.dataset.m] = c.cv.toDataURL('image/png');
+      window.refreshThumbs && window.refreshThumbs(); }catch(e){}
+  });
+  // drag to rotate around vertical axis only
+  let lx = 0, sx = 0, sy = 0;
+  fr.addEventListener('pointerdown', e => { c.drag = true; lx = sx = e.clientX; sy = e.clientY; fr.setPointerCapture(e.pointerId); fr.style.cursor='grabbing'; });
+  fr.addEventListener('pointermove', e => { if(!c.drag) return; const d = (e.clientX-lx)*0.012; lx = e.clientX; c.rot += d; c.vel = d; });
+  const up = () => { c.drag = false; fr.style.cursor=''; };
+  fr.addEventListener('pointerup', e => { const moved = Math.hypot(e.clientX-sx, e.clientY-sy); up(); if(moved < 8 && c.ready) openModal(c); });
+  fr.addEventListener('pointercancel', up);
+  fr.tabIndex = 0; fr.setAttribute('role','button');
+  fr.addEventListener('keydown', e => { if((e.key==='Enter'||e.key===' ') && c.ready){ e.preventDefault(); openModal(c); } });
+});
+
+/* ---------- MODAL ---------- */
+const modal = document.getElementById('modal'), mfr = document.getElementById('mframe');
+const mcv = document.createElement('canvas'); mfr.prepend(mcv);
+const mr = new THREE.WebGLRenderer({canvas:mcv, alpha:true, antialias:true});
+mr.setPixelRatio(DPR); mr.toneMapping = THREE.NeutralToneMapping; mr.outputColorSpace = THREE.SRGBColorSpace;
+const msc = new THREE.Scene(); msc.environment = envFor(mr);
+msc.add(new THREE.DirectionalLight(0xffffff, 1.4).translateX(1.5).translateY(2.5).translateZ(3));
+msc.add(new THREE.DirectionalLight(0xffa070, .6).translateX(-2).translateY(.5).translateZ(-2));
+const mcam = new THREE.PerspectiveCamera(30, 4/5, .05, 50); mcam.position.set(0, 0, 2.45);
+const mh = new THREE.Group(); msc.add(mh);
+const M = {open:false, rot:0, vel:0, drag:false, from:null, photo:false};
+const GALLERY = {dres5:['photos/zielony-1.jpg','photos/zielony-2.jpg','photos/zielony-3.jpg|30% 50%'],dres2:['photos/niebieski-1.jpg','photos/niebieski-2.jpg','photos/niebieski-3.jpg|30% 50%'],dres3:['photos/czerwony-1.jpg|78% 50%','photos/czerwony-2.jpg','photos/czerwony-3.jpg'],dres1:['photos/granat-1.jpg','photos/granat-2.jpg','photos/granat-3.jpg'],dres4:['photos/szary-1.jpg','photos/szary-2.jpg','photos/szary-3.jpg']};
+const THUMB = {'photos/czerwony-1.jpg':'photos/t-czerwony-1.jpg','photos/czerwony-2.jpg':'photos/t-czerwony-2.jpg','photos/czerwony-3.jpg':'photos/t-czerwony-3.jpg','photos/granat-1.jpg':'photos/t-granat-1.jpg','photos/granat-2.jpg':'photos/t-granat-2.jpg','photos/granat-3.jpg':'photos/t-granat-3.jpg','photos/niebieski-1.jpg':'photos/t-niebieski-1.jpg','photos/niebieski-2.jpg':'photos/t-niebieski-2.jpg','photos/niebieski-3.jpg':'photos/t-niebieski-3.jpg','photos/szary-1.jpg':'photos/t-szary-1.jpg','photos/szary-2.jpg':'photos/t-szary-2.jpg','photos/szary-3.jpg':'photos/t-szary-3.jpg','photos/zielony-1.jpg':'photos/t-zielony-1.jpg','photos/zielony-2.jpg':'photos/t-zielony-2.jpg','photos/zielony-3.jpg':'photos/t-zielony-3.jpg'};
+const R = u => (window.DATA && window.DATA[u]) || u;
+const PRE = [];
+function preload(list){ list.forEach(u => { const im = new Image(); im.decoding = 'async'; im.src = R(u); PRE.push(im); }); }
+preload(Object.values(THUMB));
+if(document.readyState === 'complete') setTimeout(() => preload(Object.keys(THUMB)), 1500); else addEventListener('load', () => setTimeout(() => preload(Object.keys(THUMB)), 1500));
+const thumbs = document.getElementById('thumbs'), mphoto = document.getElementById('mphoto');
+function showView(i){
+  M.photo = i > 0;
+  mfr.classList.toggle('photo', M.photo);
+  if(M.photo){ const [src,pos] = thumbs.children[i].dataset.src.split('|'); mphoto.src = R(src);
+    mphoto.style.objectFit = 'cover'; mphoto.style.objectPosition = (pos && pos!=='contain') ? pos : 'center'; }
+  [...thumbs.children].forEach((b,k)=>b.setAttribute('aria-pressed', k===i));
+}
+function buildThumbs(c){
+  thumbs.textContent = '';
+  const list = GALLERY[c.fr.dataset.m]; if(!list) return;
+  let snap = '';
+  try{ c.r.render(c.sc, c.cam); snap = c.cv.toDataURL('image/png'); }catch(e){}
+  ['3d', ...list].forEach((src,i)=>{
+    const b = document.createElement('button'); b.type = 'button';
+    const img = document.createElement('img'); img.alt = ''; img.decoding = 'async'; img.src = i ? R(THUMB[src.split('|')[0]] || src.split('|')[0]) : snap;
+    if(!i){ img.style.objectFit = 'contain'; img.style.transform = 'scale(1.25)'; }
+    b.dataset.src = src; b.setAttribute('aria-label', i ? ('Photo '+i) : '3D');
+    b.append(img); b.addEventListener('click', ()=>showView(i)); thumbs.append(b);
+  });
+}
+function sizeModal(){ const w = mfr.clientWidth, h = mfr.clientHeight; if(!w) return; mr.setSize(w, h, false); mcam.aspect = w/h; mcam.updateProjectionMatrix(); }
+function openModal(c){
+  if(!introDone || !c.fr.closest('.card').classList.contains('on')) return;
+  mh.clear(); mh.add(c.holder.children[0].clone());
+  M.rot = c.rot; M.vel = 0; M.from = c.fr; M.open = true;
+  document.getElementById('mname').dataset.name = c.fr.dataset.m; window.fillNames();
+  modal.dataset.item = c.fr.dataset.m; window.resetBuy();
+  buildThumbs(c); showView(0);
+  modal.classList.add('open'); document.body.style.overflow = 'hidden'; modal.scrollTop = 0;
+  requestAnimationFrame(sizeModal);
+  document.getElementById('close').focus({preventScroll:true});
+}
+function closeModal(){
+  if(!M.open) return; M.open = false;
+  modal.classList.remove('open'); document.body.style.overflow = '';
+  if(M.from) M.from.focus({preventScroll:true});
+}
+document.getElementById('close').addEventListener('click', closeModal);
+modal.addEventListener('click', e => { if(e.target === modal || e.target.classList.contains('box')) closeModal(); });
+addEventListener('keydown', e => { if(e.key === 'Escape' && !document.body.classList.contains('cart-open')) closeModal(); });
+addEventListener('resize', () => { if(M.open) sizeModal(); });
+{
+  let lx = 0;
+  mfr.addEventListener('pointerdown', e => { if(e.target.id==='close' || M.photo) return; M.drag = true; lx = e.clientX; mfr.setPointerCapture(e.pointerId); });
+  mfr.addEventListener('pointermove', e => { if(!M.drag) return; const d = (e.clientX-lx)*0.012; lx = e.clientX; M.rot += d; M.vel = d; });
+  const mu = () => { M.drag = false; };
+  mfr.addEventListener('pointerup', mu); mfr.addEventListener('pointercancel', mu);
+}
+function sizeCard(c){ const w = c.fr.clientWidth, h = c.fr.clientHeight; if(!w) return; c.r.setSize(w, h, false); c.cam.aspect = w/h; c.cam.updateProjectionMatrix(); }
+const io = new IntersectionObserver(es => es.forEach(e => { const c = cards.find(k=>k.fr===e.target); if(c) c.visible = e.isIntersecting; }));
+cards.forEach(c => io.observe(c.fr));
+
+let last = performance.now();
+function loop(now){
+  const dt = Math.min((now-last)/1000, .05); last = now;
+  logoFrame(now);
+  for(const c of cards){
+    if(!c.visible || !c.ready) continue;
+    if(!c.drag){ c.vel *= 0.92; c.rot += c.vel + (reduce?0:dt*0.5); }
+    c.holder.rotation.y = c.rot;
+    c.r.render(c.sc, c.cam);
+  }
+  if(M.open && !M.photo){
+    if(!M.drag){ M.vel *= 0.92; M.rot += M.vel + (reduce?0:dt*0.4); }
+    mh.rotation.y = M.rot; mr.render(msc, mcam);
+  }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
